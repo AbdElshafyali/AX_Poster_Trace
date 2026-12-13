@@ -18,6 +18,12 @@ import {
   autoTrimCanvas,
   cropCanvas
 } from '../../utils/ax_bg_remover';
+import {
+  rotateCanvas90,
+  flipCanvas,
+  downloadCanvasAsFormat
+} from '../../utils/ax_image_transforms';
+import { usePosterShortcuts } from '../../hooks/usePosterShortcuts';
 import { createSamplePosterItem } from '../../utils/ax_sample_helper';
 
 const DEFAULT_ITEM_SETTINGS = {
@@ -152,9 +158,44 @@ export default function AX_PosterTraceStudio() {
   const handleUndoBgEdit = () => {
     if (!activeItem || !activeItem.undoStack || activeItem.undoStack.length === 0) return;
     const prevData = activeItem.undoStack.pop();
+    if (
+      activeItem.canvas.width !== prevData.width ||
+      activeItem.canvas.height !== prevData.height
+    ) {
+      activeItem.canvas.width = prevData.width;
+      activeItem.canvas.height = prevData.height;
+      activeItem.width = prevData.width;
+      activeItem.height = prevData.height;
+    }
     const ctx = activeItem.canvas.getContext('2d');
     ctx.putImageData(prevData, 0, 0);
     setCanvasVersion((v) => v + 1);
+  };
+
+  const handleRotate = (direction) => {
+    if (!activeItem || !activeItem.canvas) return;
+    pushUndoSnapshot(activeItem);
+    const rotated = rotateCanvas90(activeItem.canvas, direction);
+    activeItem.canvas = rotated;
+    activeItem.width = rotated.width;
+    activeItem.height = rotated.height;
+    setCanvasVersion((v) => v + 1);
+  };
+
+  const handleFlip = (axis) => {
+    if (!activeItem || !activeItem.canvas) return;
+    pushUndoSnapshot(activeItem);
+    const flipped = flipCanvas(activeItem.canvas, axis);
+    activeItem.canvas = flipped;
+    activeItem.width = flipped.width;
+    activeItem.height = flipped.height;
+    setCanvasVersion((v) => v + 1);
+  };
+
+  const handleExportFormat = (format) => {
+    if (!activeItem || !activeItem.canvas) return;
+    const processed = getProcessedCanvas(activeItem);
+    downloadCanvasAsFormat(processed, activeItem.name || 'poster', format);
   };
 
   const handleResetOriginalImage = () => {
@@ -405,6 +446,33 @@ export default function AX_PosterTraceStudio() {
     ? activeItem.settings.cols * activeItem.settings.rows
     : 1;
 
+  usePosterShortcuts({
+    enabled: Boolean(activeItem) && !isPrintModalOpen && !isWebIconsModalOpen,
+    onUndo: handleUndoBgEdit,
+    onRotateCw: () => handleRotate('cw'),
+    onFlipHorizontal: () => handleFlip('horizontal'),
+    onFlipVertical: () => handleFlip('vertical'),
+    onZoomIn: () => {
+      if (!activeItem) return;
+      handleUpdateSettings({
+        ...activeItem.settings,
+        scale: Math.min(4, Number(((activeItem.settings.scale || 1) + 0.1).toFixed(2)))
+      });
+    },
+    onZoomOut: () => {
+      if (!activeItem) return;
+      handleUpdateSettings({
+        ...activeItem.settings,
+        scale: Math.max(0.25, Number(((activeItem.settings.scale || 1) - 0.1).toFixed(2)))
+      });
+    },
+    onResetView: () => {
+      if (!activeItem) return;
+      handleUpdateSettings({ ...activeItem.settings, panX: 0, panY: 0, scale: 1 });
+    },
+    onOpenPrint: () => handlePrepareBatchPrint([activeItem])
+  });
+
   return (
     <div className="min-h-screen bg-[#f8fafc] flex flex-col font-sans select-none text-right" dir="rtl">
       <AX_PosterHeader
@@ -551,6 +619,11 @@ export default function AX_PosterTraceStudio() {
                       onClearBgImage={handleClearBgImage}
                       hasCustomBgImage={Boolean(activeItem?.bgImageCanvas)}
                       onOpenWebIconsExport={() => setIsWebIconsModalOpen(true)}
+                      onRotateCw={() => handleRotate('cw')}
+                      onRotateCcw={() => handleRotate('ccw')}
+                      onFlipHorizontal={() => handleFlip('horizontal')}
+                      onFlipVertical={() => handleFlip('vertical')}
+                      onExportFormat={handleExportFormat}
                     />
                   </div>
                 </div>

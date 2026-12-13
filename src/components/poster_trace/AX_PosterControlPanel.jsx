@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Grid, Layout, Sparkles, Eraser, Check, Printer, ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
 import AX_BackgroundTabPanel from './AX_BackgroundTabPanel';
+import AX_TransformExportBar from './AX_TransformExportBar';
 
 export default function AX_PosterControlPanel({
   settings,
@@ -20,7 +21,12 @@ export default function AX_PosterControlPanel({
   onUploadBgImage,
   onClearBgImage,
   hasCustomBgImage,
-  onOpenWebIconsExport
+  onOpenWebIconsExport,
+  onRotateCw,
+  onRotateCcw,
+  onFlipHorizontal,
+  onFlipVertical,
+  onExportFormat
 }) {
   const [activeTab, setActiveTab] = useState('bg');
 
@@ -458,6 +464,14 @@ export default function AX_PosterControlPanel({
                 />
               </div>
             </div>
+
+            <AX_TransformExportBar
+              onRotateCw={onRotateCw}
+              onRotateCcw={onRotateCcw}
+              onFlipHorizontal={onFlipHorizontal}
+              onFlipVertical={onFlipVertical}
+              onExportFormat={onExportFormat}
+            />
           </div>
         )}
       </div>
